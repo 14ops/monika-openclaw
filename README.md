@@ -36,6 +36,19 @@ Approve or decline on Monika's desk. Approved demo tasks and drafts land in
 See [docs/openclaw-challenge.md](docs/openclaw-challenge.md). The skill is
 [skills/monika-desk/SKILL.md](skills/monika-desk/SKILL.md).
 
+## Trace it with Sentry
+
+Every ask, model call and tool call can go to Sentry Agent Tracing, including
+runs on a local Ollama model. Built for the DEV Sentry Agent Tracing Challenge.
+
+```
+pip install -e ".[sentry]"
+export SENTRY_DSN="https://...your DSN..."      # Windows: $env:SENTRY_DSN = "..."
+python -m monika.desk.trace_run --model qwen3.5:9b --content
+```
+
+See [docs/sentry-agent-tracing.md](docs/sentry-agent-tracing.md).
+
 ## Safety
 
 - The agent has no approve command. It can only create pending proposals.
@@ -46,7 +59,7 @@ See [docs/openclaw-challenge.md](docs/openclaw-challenge.md). The skill is
 ## Tests
 
 ```
-pip install pytest pytest-asyncio
+pip install pytest pytest-asyncio openai sentry-sdk
 python -m pytest tests
 ```
 
@@ -54,4 +67,6 @@ python -m pytest tests
 
 The desk companion (`monika/desk`) comes from my Just Monika project, built earlier in
 December 2026. The OpenClaw parts (`monika/claw`, the skill, and the desk app's OpenClaw
-approvals) were built for this challenge.
+approvals) were built for the OpenClaw challenge. The local-model loop
+(`monika/core/local_swarm.py`), the Sentry spans (`monika/core/sentry_tracing.py`) and the
+trace run (`monika/desk/trace_run.py`) were built for the Sentry challenge.

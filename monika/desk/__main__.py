@@ -5,6 +5,8 @@
     python -m monika.desk --pc       Monika's desktop app on your PC
     python -m monika.desk --pc --demo  the app with scripted replies, no keys needed
     python -m monika.desk --pc --claw  also show OpenClaw's proposals for approval
+    python -m monika.desk --text --backend ollama --sentry
+                                     local model, every ask traced in Sentry
 """
 
 from __future__ import annotations
@@ -27,11 +29,22 @@ from monika.desk.config import (
 log = logging.getLogger("monika.desk")
 
 
-def build_agent(cfg):
-    from anthropic import AsyncAnthropic
-
-    from monika.core.swarm import AsyncAnthropicSwarm
+def build_tracer(sentry: bool, provider: str):
+    """Plain local tracer, or one that also sends spans to Sentry (SENTRY_DSN)."""
     from monika.core.tracing import Tracer
+
+    if not sentry:
+        return Tracer(enabled=False)
+    from monika.core import sentry_tracing
+
+    if not sentry_tracing.init_sentry():
+        raise ConfigError("--sentry needs SENTRY_DSN in the environment or the secrets file")
+    return sentry_tracing.SentryTracer(provider=provider,
+                                       record_content=sentry_tracing.content_enabled())
+
+
+def build_agent(cfg, backend: str = "anthropic", ollama_url: str = "http://localhost:11434/v1",
+                sentry: bool = False):
     from monika.desk.agent import DeskAgent
     from monika.desk.tools import build_desk_agent
     from monika.desk.tools.github import GitHubTools
@@ -40,13 +53,25 @@ def build_agent(cfg):
     calendar, gmail, tasks = build_google_services(cfg.google_token_path)
     google = GoogleTools(calendar, gmail, tasks, timezone=cfg.timezone)
     github = GitHubTools(cfg.github_repo, os.environ.get("GITHUB_TOKEN", ""))
-    swarm = AsyncAnthropicSwarm(
-        AsyncAnthropic(api_key=require_secret("ANTHROPIC_API_KEY")),
-        tracer=Tracer(enabled=False),
-        max_tokens=int(cfg.max_tokens),
-        effort=cfg.effort or None,
-        max_tool_calls=int(cfg.max_tool_calls),
-    )
+    tracer = build_tracer(sentry, "ollama" if backend == "ollama" else "anthropic")
+    if backend == "ollama":
+        from monika.core.local_swarm import AsyncLocalDeskSwarm
+
+        swarm = AsyncLocalDeskSwarm(base_url=ollama_url, tracer=tracer,
+                                    max_tokens=int(cfg.max_tokens),
+                                    max_tool_calls=int(cfg.max_tool_calls))
+    else:
+        from anthropic import AsyncAnthropic
+
+        from monika.core.swarm import AsyncAnthropicSwarm
+
+        swarm = AsyncAnthropicSwarm(
+            AsyncAnthropic(api_key=require_secret("ANTHROPIC_API_KEY")),
+            tracer=tracer,
+            max_tokens=int(cfg.max_tokens),
+            effort=cfg.effort or None,
+            max_tool_calls=int(cfg.max_tool_calls),
+        )
     agent = build_desk_agent(cfg.model, google, github)
     return DeskAgent(swarm, agent, timezone=cfg.timezone, idle_seconds=int(cfg.session_idle_seconds))
 
@@ -130,6 +155,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--claw", action="store_true",
                         help="with --pc: show OpenClaw's proposals (python -m monika.claw) for approval")
     parser.add_argument("--claw-home", default=None, help="with --claw: queue folder (~/.monika/claw)")
+    parser.add_argument("--backend", choices=["anthropic", "ollama"], default="anthropic",
+                        help="model backend: Claude API, or a local model on Ollama")
+    parser.add_argument("--ollama-url", default="http://localhost:11434/v1",
+                        help="with --backend ollama: OpenAI-compatible endpoint")
+    parser.add_argument("--sentry", action="store_true",
+                        help="send agent traces to Sentry (needs SENTRY_DSN)")
     parser.add_argument("--config", help="path to desk.toml")
     parser.add_argument("--secrets", default="/etc/monika/secrets.env", help="env file with API keys")
     parser.add_argument("-v", "--verbose", action="store_true")
@@ -148,7 +179,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         cfg = load_config(args.config)
         validate_config(cfg)
-        desk = build_agent(cfg)
+        desk = build_agent(cfg, backend=args.backend, ollama_url=args.ollama_url, sentry=args.sentry)
     except (ConfigError, FileNotFoundError, RuntimeError) as e:
         print(f"monika-desk: {e}", file=sys.stderr)
         return 2
@@ -163,7 +194,13 @@ def main(argv: list[str] | None = None) -> int:
         run_app(desk, stt=stt, confirm_window_seconds=float(cfg.confirm_window_seconds),
                 model=cfg.model, port=args.port, open_window=not args.no_window, claw=claw)
         return 0
-    asyncio.run(text_loop(desk) if args.text else voice_loop(desk, cfg))
+    try:
+        asyncio.run(text_loop(desk) if args.text else voice_loop(desk, cfg))
+    finally:
+        if args.sentry:
+            from monika.core.sentry_tracing import flush
+
+            flush()
     return 0
 
 

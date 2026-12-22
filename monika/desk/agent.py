@@ -21,6 +21,7 @@ from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
 from monika.core.swarm import Agent, AsyncAnthropicSwarm, PendingAction
+from monika.core.tracing import SpanKind
 
 log = logging.getLogger(__name__)
 
@@ -139,17 +140,34 @@ class DeskAgent:
 
     async def _run_write(self, action: PendingAction) -> DeskReply:
         func = self.agent.tool_map[action.tool_name]
+        # The yes turn is its own ask in the trace: no model call, just the approved write.
+        tracer = getattr(self.swarm, "tracer", None)
+        ask = span = None
+        if tracer is not None:
+            ask = tracer.start_span(f"ask:{self.agent.name}", SpanKind.PIPELINE_RUN,
+                                    agent_name=self.agent.name, model=self.agent.model,
+                                    metadata={"provider": getattr(self.swarm, "provider", "anthropic")})
+            span = tracer.start_span(f"write:{action.tool_name}", SpanKind.TOOL_CALL,
+                                     agent_name=self.agent.name,
+                                     metadata={"function": action.tool_name, "approved": True})
         try:
             out = func(**action.arguments)
             if inspect.isawaitable(out):
                 out = await out
             text = str(out)
             self._notes.append(f"Seth said yes and {action.tool_name} ran. Result: {text}")
-            return DeskReply(text, stop="confirmed")
+            reply = DeskReply(text, stop="confirmed")
         except Exception as e:
             log.warning("write %s failed: %s", action.tool_name, type(e).__name__)
             self._notes.append(f"Seth said yes but {action.tool_name} failed: {type(e).__name__}.")
-            return DeskReply("That didn't work. Nothing was saved.", stop="write_failed")
+            if span is not None:
+                span.error = type(e).__name__
+            reply = DeskReply("That didn't work. Nothing was saved.", stop="write_failed")
+        if tracer is not None:
+            tracer.end_span(span)
+            ask.metadata.update({"stop": reply.stop, "tool_calls": 1})
+            tracer.end_span(ask)
+        return reply
 
 
 def append_user(history: list[dict], text: str) -> list[dict]:
