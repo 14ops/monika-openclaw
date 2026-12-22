@@ -9,14 +9,24 @@ metadata: {"openclaw": {"emoji": "🎀", "homepage": "https://github.com/14ops/m
 # Monika desk
 
 Monika is Seth's desk companion. Her tools run from the monika-openclaw repo, two folders
-above this skill: `{baseDir}/../..`. Run every command from there with your shell tool:
+above this skill: `{baseDir}/../..`. Run every command from that folder with your shell tool.
+
+On Windows (PowerShell), use `py` and a semicolon, not `&&` or `python3`:
 
 ```
-cd {baseDir}/../.. && python3 -m monika.claw <command>
+Set-Location "{baseDir}\..\.."; py -m monika.claw <command>
 ```
 
-On Windows use `py -m monika.claw <command>`. If `MONIKA_CLAW_DEMO=1` is set, the tools use
-made-up demo data and need no sign-in.
+If `py` is missing, use `python` in its place.
+
+On macOS or Linux:
+
+```
+cd "{baseDir}/../.." && python3 -m monika.claw <command>
+```
+
+Below, `monika.claw <command>` means the full line above for your system. If
+`MONIKA_CLAW_DEMO=1` is set, the tools use made-up demo data and need no sign-in.
 
 ## Read commands (answer right away)
 
