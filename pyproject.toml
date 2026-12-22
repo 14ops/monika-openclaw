@@ -1,0 +1,61 @@
+[project]
+name = "monika-openclaw"
+version = "0.1.0"
+description = "Monika desk companion with OpenClaw approvals"
+requires-python = ">=3.11"
+dependencies = [
+    "openai>=1.0",       # OpenAI-compatible client (talks to Ollama)
+]
+
+[project.optional-dependencies]
+desk = [
+    # Desk companion v1 on the Orange Pi 5 (python -m monika.desk)
+    "anthropic>=0.75",              # Claude API client
+    "google-api-python-client",     # Calendar, Gmail, Tasks
+    "google-auth",
+    "google-auth-oauthlib",         # one-time sign-in (python -m monika.desk.auth)
+    "faster-whisper",               # speech to text
+    "piper-tts",                    # text to speech
+    "openwakeword",                 # wake word ("hey jarvis" stock model)
+    "numpy",
+    "pyalsaaudio",                  # mic capture
+    "luma.oled",                    # SSD1306 status screen
+    "spidev",                       # WS2812B ring over SPI
+    "gpiod>=2.0",                   # button
+]
+pc = [
+    # Desk companion app on a Windows, macOS or Linux PC (python -m monika.desk --pc).
+    # The app UI itself needs nothing extra. Add faster-whisper for push-to-talk.
+    "anthropic>=0.75",              # Claude API client
+    "google-api-python-client",     # Calendar, Gmail, Tasks
+    "google-auth",
+    "google-auth-oauthlib",         # one-time sign-in (python -m monika.desk.auth)
+    "tzdata",                       # time zones on Windows, which has no zoneinfo database
+]
+dev = [
+    "pytest",
+    "pytest-asyncio",
+    "ruff",
+]
+
+[project.scripts]
+monika-claw = "monika.claw.__main__:main"
+monika-desk = "monika.desk.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["monika*"]
+
+[tool.setuptools.package-data]
+"monika.desk" = ["*.html"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"

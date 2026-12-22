@@ -1,0 +1,39 @@
+# Monika desk companion v1 config. No secrets in this file.
+# Secrets live in /etc/monika/secrets.env (ANTHROPIC_API_KEY, GITHUB_TOKEN).
+
+[model]
+# Pick one: claude-sonnet-5-5, claude-opus-5-5, claude-haiku-5-5
+# The plan suggests claude-sonnet-5-5. MONIKA_MODEL overrides this line.
+model = ""
+effort = "low"
+max_tokens = 8000
+max_tool_calls = 6
+
+[desk]
+timezone = "America/Toronto"
+# The one repo pr_status reads, as owner/name.
+github_repo = "14ops/just-monika2"
+google_token_path = "/var/lib/monika/google_token.json"
+google_client_secret_path = "/etc/monika/google_client_secret.json"
+session_idle_seconds = 300
+confirm_window_seconds = 20
+memory_enabled = false
+
+[voice]
+stt_model = "base.en"
+stt_language = "en"
+piper_voice = "/opt/monika/voices/en_US-amy-medium.onnx"
+wake_word = "hey_jarvis"
+wake_threshold = 0.5
+mic_device = "plughw:1,0"
+speaker_device = "plughw:2,0"
+
+[hardware]
+oled_i2c_port = 1
+oled_i2c_address = 0x3C
+led_count = 12
+led_spi_bus = 0
+led_spi_device = 0
+button_chip = "/dev/gpiochip1"
+button_line = 0
+long_press_seconds = 1.5

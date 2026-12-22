@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Monika</title>
+<style>
+:root{
+  --bg:#0e1116; --panel:#151a21; --panel2:#1b212a; --line:#262e39;
+  --ink:#e8edf3; --mut:#8b96a5; --acc:#46d08a; --acc2:#2a8f5d;
+  --you:#2b6cb0; --warn:#f0b43c; --bad:#e5534b;
+  --r:14px;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI Variable","Segoe UI",system-ui,-apple-system,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.app{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);height:100vh}
+@media(max-width:820px){.app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.side{padding:16px!important}.stage{width:180px!important;height:180px!important}}
+
+/* left: Monika */
+.side{background:radial-gradient(120% 80% at 50% 25%,#18332a 0%,var(--bg) 62%);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:28px}
+.stage{position:relative;width:280px;height:280px}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%}
+#face{image-rendering:pixelated}
+.name{font-size:28px;font-weight:700;letter-spacing:.2px;margin:0}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);font-size:14px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--led,#888);box-shadow:0 0 10px var(--led,#888)}
+.hint{color:var(--mut);font-size:13px;text-align:center;max-width:26ch;margin:0}
+
+/* right: chat */
+.main{display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100vh}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line)}
+.top b{font-size:16px}
+.top small{color:var(--mut);margin-left:8px}
+.tbtn{padding:7px 12px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);font-size:13px;display:inline-flex;gap:6px;align-items:center}
+.tbtn.on{background:#3a1d1d;border-color:#6b2b2b;color:#ffb4ae}
+.log{overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:10px;scroll-behavior:smooth}
+.empty{margin:auto;text-align:center;color:var(--mut);max-width:40ch}
+.empty .chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:12px}
+.chip{padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-size:13px}
+.chip:hover{border-color:var(--acc2)}
+.msg{max-width:72%;padding:10px 14px;border-radius:var(--r);white-space:pre-wrap;overflow-wrap:anywhere;animation:in .18s ease-out}
+.msg.monika{align-self:flex-start;background:var(--panel2);border:1px solid var(--line);border-bottom-left-radius:4px}
+.msg.you{align-self:flex-end;background:var(--you);border-bottom-right-radius:4px}
+.msg time{display:block;font-size:11px;color:#ffffff80;margin-top:4px}
+.msg.monika time{color:var(--mut)}
+.typing{align-self:flex-start;display:flex;gap:5px;padding:14px;background:var(--panel2);border:1px solid var(--line);border-radius:var(--r);border-bottom-left-radius:4px}
+.typing i{width:7px;height:7px;border-radius:50%;background:var(--mut);animation:b 1s infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes b{0%,60%,100%{opacity:.3;transform:none}30%{opacity:1;transform:translateY(-3px)}}
+@keyframes in{from{opacity:0;transform:translateY(4px)}}
+
+.bottom{padding:12px 20px 18px;border-top:1px solid var(--line);display:grid;gap:10px}
+.approve{border:1px solid #5a4719;background:#211c10;border-radius:var(--r);padding:14px 16px;display:grid;gap:8px}
+.approve .head{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.approve b{color:var(--warn)}
+.approve .pv{font-size:15px}
+.bar{height:4px;border-radius:4px;background:#3a3220;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--warn);width:100%;transition:width .25s linear}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.btn{padding:9px 16px;border-radius:10px;font-weight:600}
+.btn.yes{background:var(--acc);color:#06210f}
+.btn.no{background:var(--panel2);border:1px solid var(--line)}
+.compose{display:flex;gap:8px;align-items:flex-end}
+textarea{flex:1;resize:none;max-height:140px;min-height:46px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-size:16px}
+textarea::placeholder{color:var(--mut)}
+.icon{width:46px;height:46px;border-radius:12px;display:grid;place-items:center;flex:none;background:var(--panel2);border:1px solid var(--line)}
+.icon svg{width:20px;height:20px}
+.icon.send{background:var(--acc);color:#06210f;border-color:var(--acc)}
+.icon.rec{background:var(--bad);border-color:var(--bad);animation:pulse 1s infinite}
+.icon:disabled{opacity:.4;cursor:not-allowed}
+@keyframes pulse{50%{box-shadow:0 0 0 6px #e5534b33}}
+.foot{color:var(--mut);font-size:12px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="stage" aria-label="Monika's face">
+      <canvas id="ring" width="560" height="560"></canvas>
+      <canvas id="face" width="560" height="560"></canvas>
+    </div>
+    <h1 class="name">Monika</h1>
+    <span class="pill"><span class="dot" id="dot"></span><span id="status">Connecting</span></span>
+    <p class="hint" id="hint">Type below, or hold the mic button (or Space) to talk.</p>
+  </aside>
+
+  <main class="main">
+    <header class="top">
+      <div><b>Desk companion</b><small id="model"></small></div>
+      <button class="tbtn" id="mute" title="Mute the mic (same as a long press on the Pi)">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+        <span>Mic on</span></button>
+    </header>
+
+    <section class="log" id="log" aria-live="polite"></section>
+
+    <footer class="bottom">
+      <div class="approve" id="approve" hidden>
+        <div class="head"><b id="aLabel">Waiting for your yes</b><span class="foot" id="aLeft"></span></div>
+        <div class="pv" id="aPreview"></div>
+        <div class="bar"><i id="aBar"></i></div>
+        <div class="row">
+          <button class="btn yes" id="yes">Approve</button>
+          <button class="btn no" id="no">Not now</button>
+        </div>
+      </div>
+      <form class="compose" id="form">
+        <textarea id="input" rows="1" placeholder="Ask Monika something" autocomplete="off"></textarea>
+        <button type="button" class="icon" id="mic" title="Hold to talk">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+        </button>
+        <button type="submit" class="icon send" id="send" title="Send">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
+        </button>
+      </form>
+      <div class="foot">Writes like tasks and drafts only run after you approve. Nothing is ever sent.</div>
+    </footer>
+  </main>
+</div>
+
+<script>
+{
+const TOKEN = "__MONIKA_TOKEN__";
+const FACES = __MONIKA_FACES__;
+const $ = id => document.getElementById(id);
+const H = {"X-Monika-Token": TOKEN, "Content-Type": "application/json"};
+let S = null, shownCount = -1, recording = false;
+
+// ── face + LED ring ───────────────────────────────────────
+const face = $("face").getContext("2d"), ring = $("ring").getContext("2d");
+const N = 12, reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const ANIM = {idle:"breathe", listening:"pulse", thinking:"spin", speaking:"pulse", waiting_yes:"breathe", muted:"steady", error:"pulse"};
+let nextBlink = performance.now() + 3000, blinkUntil = 0;
+
+function spriteRows(name, blink) {
+  const rows = (FACES[name] || FACES.neutral).slice();
+  if (blink && name !== "amused") {
+    // keep the outline columns, close the eyes to one line
+    for (let r = 9; r <= 12; r++) rows[r] = (rows[r] & (0xF8000000 | 0x3F)) >>> 0;
+    rows[11] = (rows[11] | 0x00F00F00) >>> 0;
+  }
+  return rows;
+}
+
+function drawFace(t) {
+  const name = S ? S.face : "neutral";
+  if (t > nextBlink) { blinkUntil = t + 140; nextBlink = t + 2500 + Math.random() * 3500; }
+  const rows = spriteRows(name, t < blinkUntil);
+  const W = 560, px = 11, size = 32 * px, bob = reduced ? 0 : Math.sin(t / 700) * 6;
+  const ox = (W - size) / 2, oy = (W - size) / 2 + bob;
+  face.clearRect(0, 0, W, W);
+  // face disc
+  face.fillStyle = "#f3efe6";
+  face.beginPath(); face.arc(W / 2, W / 2 + bob, 205, 0, 7); face.fill();
+  face.fillStyle = "#1d2420";
+  for (let r = 0; r < 32; r++) for (let c = 0; c < 32; c++)
+    if (rows[r] & (1 << (31 - c))) face.fillRect(ox + c * px, oy + r * px, px, px);
+}
+
+const lerp = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+function bright(rgb) { const m = Math.max(...rgb); return m ? rgb.map(v => Math.round(v * 255 / m)) : [70, 74, 82]; }
+function drawRing(t) {
+  const W = 560, base = bright(S ? S.led : [0, 0, 0]), anim = reduced ? "steady" : ANIM[S ? S.state : "idle"];
+  ring.clearRect(0, 0, W, W);
+  const pos = Math.floor(t / 80) % N;
+  for (let i = 0; i < N; i++) {
+    let c = base, a = 1;
+    if (anim === "breathe") a = 0.25 + 0.75 * (Math.sin(t / 800) + 1) / 2;
+    else if (anim === "pulse") a = 0.45 + 0.55 * (Math.sin(t / 160) + 1) / 2;
+    else if (anim === "spin") a = i === pos ? 1 : i === (pos - 1 + N) % N ? 0.45 : 0.15;
+    const ang = i / N * Math.PI * 2 - Math.PI / 2, x = W / 2 + 250 * Math.cos(ang), y = W / 2 + 250 * Math.sin(ang);
+    const col = `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+    ring.shadowColor = col; ring.shadowBlur = 28; ring.fillStyle = col;
+    ring.beginPath(); ring.arc(x, y, 13, 0, 7); ring.fill();
+  }
+}
+function frame(t) { drawFace(t); drawRing(t); requestAnimationFrame(frame); }
+requestAnimationFrame(frame);
+
+// ── state ─────────────────────────────────────────────────
+const fmt = s => new Date(s * 1000).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"});
+function esc(s) { const d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
+
+function render() {
+  if (!S) return;
+  const rgb = bright(S.led);
+  $("dot").style.setProperty("--led", S.state === "idle" ? "#46d08a" : `rgb(${rgb})`);
+  $("status").textContent = S.status;
+  $("model").textContent = S.model ? "· " + S.model : "";
+  const m = $("mute"); m.classList.toggle("on", S.muted); m.querySelector("span").textContent = S.muted ? "Mic off" : "Mic on";
+  const micOk = S.voice && !S.muted;
+  $("mic").disabled = !micOk;
+  $("mic").title = !S.voice ? "Push-to-talk needs faster-whisper: pip install faster-whisper" : S.muted ? "Mic is muted" : "Hold to talk (or hold Space)";
+  $("hint").textContent = S.voice ? "Type below, or hold the mic button (or Space) to talk." : "Type below to talk to her.";
+  $("send").disabled = S.busy;
+
+  const log = $("log");
+  if (S.messages.length !== shownCount || String(S.busy) !== log.dataset.busy) {
+    log.dataset.busy = String(S.busy);
+    if (!S.messages.length && !S.busy) {
+      log.innerHTML = `<div class="empty"><p>Hi Seth. Ask me about your day, your inbox or your PRs, or have me add a task.</p>
+        <div class="chips">${["What's on today?", "Summarize my inbox", "Add a task to print the keyboard case", "How's my PR?"]
+        .map(q => `<button class="chip">${esc(q)}</button>`).join("")}</div></div>`;
+      log.querySelectorAll(".chip").forEach(b => b.onclick = () => send(b.textContent));
+    } else {
+      log.innerHTML = S.messages.map(x => `<div class="msg ${x.role === "you" ? "you" : "monika"}">${esc(x.text)}<time>${fmt(x.at)}</time></div>`).join("")
+        + (S.busy ? `<div class="typing" aria-label="Monika is thinking"><i></i><i></i><i></i></div>` : "");
+    }
+    shownCount = S.messages.length;
+    log.scrollTop = log.scrollHeight;
+  }
+
+  const p = S.pending, box = $("approve");
+  box.hidden = !p || S.busy;
+  if (p) {
+    $("aLabel").textContent = p.label + "?";
+    $("aPreview").textContent = p.preview;
+    tickApproval();
+  }
+}
+
+let pendingSeenAt = 0;
+function tickApproval() {
+  const p = S && S.pending; if (!p || p.seconds_left == null) { $("aLeft").textContent = ""; return; }
+  const left = Math.max(0, p.seconds_left - (performance.now() - pendingSeenAt) / 1000);
+  $("aLeft").textContent = left > 90 ? `Cancels in ${Math.ceil(left / 60)} min` : `Cancels in ${Math.ceil(left)} s`;
+  $("aBar").style.width = (100 * left / p.window) + "%";
+}
+setInterval(tickApproval, 250);
+
+async function poll() {
+  let since = -1;
+  for (;;) {
+    try {
+      const r = await fetch(`/api/state?since=${since}`, {headers: H});
+      if (!r.ok) throw new Error(r.status);
+      S = await r.json(); since = S.version; pendingSeenAt = performance.now(); render();
+    } catch (e) {
+      $("status").textContent = "Disconnected";
+      await new Promise(r => setTimeout(r, 1500));
+    }
+  }
+}
+poll();
+
+async function post(path, body) {
+  const r = await fetch(path, {method: "POST", headers: H, body: body === undefined ? "{}" : body});
+  if (r.ok) { S = await r.json(); pendingSeenAt = performance.now(); render(); }
+  return r.ok;
+}
+
+// ── input ─────────────────────────────────────────────────
+const input = $("input");
+function send(text) {
+  text = (text || "").trim(); if (!text || (S && S.busy)) return;
+  input.value = ""; grow();
+  post("/api/ask", JSON.stringify({text}));
+}
+function grow() { input.style.height = "auto"; input.style.height = Math.min(140, input.scrollHeight) + "px"; }
+input.addEventListener("input", grow);
+input.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input.value); } });
+$("form").addEventListener("submit", e => { e.preventDefault(); send(input.value); });
+$("yes").onclick = () => post("/api/approve");
+$("no").onclick = () => post("/api/decline");
+$("mute").onclick = () => post("/api/mute");
+
+// ── push-to-talk: record in the page, send 16 kHz PCM ─────
+let ctx, stream, node, chunks = [], srcRate = 48000;
+async function startRec() {
+  if (recording || !S || !S.voice || S.muted || S.busy) return;
+  recording = true; $("mic").classList.add("rec"); chunks = [];
+  post("/api/listen", JSON.stringify({on: true}));
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({audio: {channelCount: 1, echoCancellation: true, noiseSuppression: true}});
+    ctx = new AudioContext(); srcRate = ctx.sampleRate;
+    const src = ctx.createMediaStreamSource(stream);
+    node = ctx.createScriptProcessor(4096, 1, 1);
+    node.onaudioprocess = e => { if (recording) chunks.push(new Float32Array(e.inputBuffer.getChannelData(0))); };
+    src.connect(node); node.connect(ctx.destination);
+    if (!recording) stopRec();
+  } catch (e) {
+    recording = false; $("mic").classList.remove("rec");
+    post("/api/listen", JSON.stringify({on: false}));
+    $("hint").textContent = "I couldn't open the mic. Check the browser's mic permission.";
+  }
+}
+function stopRec() {
+  if (!recording && !ctx) return;
+  recording = false; $("mic").classList.remove("rec");
+  try { node && node.disconnect(); stream && stream.getTracks().forEach(t => t.stop()); ctx && ctx.close(); } catch (e) {}
+  ctx = null;
+  const total = chunks.reduce((n, c) => n + c.length, 0);
+  if (total < srcRate * 0.3) { post("/api/listen", JSON.stringify({on: false})); return; }
+  const ratio = srcRate / 16000, out = new Int16Array(Math.floor(total / ratio));
+  const all = new Float32Array(total); let o = 0; for (const c of chunks) { all.set(c, o); o += c.length; }
+  for (let i = 0; i < out.length; i++) {
+    const a = Math.floor(i * ratio), b = Math.min(total, Math.floor((i + 1) * ratio)); let s = 0;
+    for (let j = a; j < b; j++) s += all[j];
+    const v = Math.max(-1, Math.min(1, s / Math.max(1, b - a)));
+    out[i] = v < 0 ? v * 0x8000 : v * 0x7FFF;
+  }
+  fetch("/api/voice", {method: "POST", headers: {"X-Monika-Token": TOKEN, "Content-Type": "application/octet-stream"}, body: out.buffer})
+    .then(r => r.ok && r.json()).then(j => { if (j) { S = j; render(); } });
+}
+const mic = $("mic");
+mic.addEventListener("pointerdown", e => { e.preventDefault(); startRec(); });
+addEventListener("pointerup", stopRec);
+addEventListener("keydown", e => { if (e.code === "Space" && document.activeElement !== input && !e.repeat) { e.preventDefault(); startRec(); } });
+addEventListener("keyup", e => { if (e.code === "Space" && document.activeElement !== input) stopRec(); });
+input.focus();
+}
+</script>
+</body>
+</html>
