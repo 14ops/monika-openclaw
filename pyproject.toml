@@ -32,6 +32,11 @@ pc = [
     "google-auth-oauthlib",         # one-time sign-in (python -m monika.desk.auth)
     "tzdata",                       # time zones on Windows, which has no zoneinfo database
 ]
+sentry = [
+    # Agent traces in Sentry (python -m monika.desk.trace_run, or --sentry)
+    "sentry-sdk>=3.0",
+    "tzdata",                       # time zones on Windows, which has no zoneinfo database
+]
 dev = [
     "pytest",
     "pytest-asyncio",

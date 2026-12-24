@@ -57,6 +57,10 @@ class Tracer:
     Provides session summaries and JSON export for debugging.
     """
 
+    #: When True, swarms put tool arguments and results in span metadata.
+    #: Off by default: tool results can hold calendar titles and email subjects.
+    record_content: bool = False
+
     def __init__(self, enabled: bool = True):
         self.enabled = enabled
         self.spans: list[Span] = []

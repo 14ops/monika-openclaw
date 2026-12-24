@@ -450,6 +450,19 @@ class AsyncAnthropicSwarm:
         usage (dict of summed token counts), stop ("end", "pending", "cap",
         "refusal", "max_tokens").
         """
+        span = self.tracer.start_span(f"ask:{agent.name}", SpanKind.PIPELINE_RUN,
+                                      agent_name=agent.name, model=agent.model)
+        try:
+            result = await self._run(agent, messages)
+        except Exception as e:
+            span.error = type(e).__name__
+            self.tracer.end_span(span)
+            raise
+        finish_ask_span(span, result)
+        self.tracer.end_span(span)
+        return result
+
+    async def _run(self, agent: Agent, messages: list[dict]) -> SwarmResult:
         history = list(messages)
         usage = {"input_tokens": 0, "output_tokens": 0,
                  "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0}
@@ -542,19 +555,26 @@ class AsyncAnthropicSwarm:
             span.output_tokens = int(getattr(u, "output_tokens", 0) or 0)
             span.metadata["cache_read_input_tokens"] = int(
                 getattr(u, "cache_read_input_tokens", 0) or 0)
+        span.metadata["finish_reason"] = str(getattr(response, "stop_reason", "") or "")
+        span.metadata["response_model"] = str(getattr(response, "model", "") or "")
         self.tracer.end_span(span)
         return response
 
     def _preview(self, agent: Agent, block) -> tuple[PendingAction | None, str, bool]:
         args = dict(block.input or {})
         span = self.tracer.start_span(f"preview:{block.name}", SpanKind.TOOL_CALL,
-                                      agent_name=agent.name, metadata={"function": block.name})
+                                      agent_name=agent.name,
+                                      metadata={"function": block.name, "write_preview": True})
+        if self.tracer.record_content:
+            span.metadata["arguments"] = _clip(json.dumps(args, ensure_ascii=False, default=str))
         try:
             text = agent.write_previews[block.name](**args)
         except Exception as e:  # bad arguments: let the model fix them next ask
             span.error = type(e).__name__
             self.tracer.end_span(span)
             return None, f"Error: {e}", True
+        if self.tracer.record_content:
+            span.metadata["result"] = _clip(str(text))
         self.tracer.end_span(span)
         pending = PendingAction(tool_name=block.name, arguments=args, preview=str(text))
         return pending, (
@@ -571,6 +591,8 @@ class AsyncAnthropicSwarm:
             self.tracer.end_span(span)
             return f"Error: unknown tool '{block.name}'", True
         args = dict(block.input or {})
+        if self.tracer.record_content:
+            span.metadata["arguments"] = _clip(json.dumps(args, ensure_ascii=False, default=str))
         if "context" in inspect.signature(func).parameters:
             args["context"] = self.shared_context
         try:
@@ -581,8 +603,11 @@ class AsyncAnthropicSwarm:
             span.error = type(e).__name__
             self.tracer.end_span(span)
             return f"Error: {e}", True
+        text = AsyncMonikaSwarm._format_tool_result(result)
+        if self.tracer.record_content:
+            span.metadata["result"] = _clip(text)
         self.tracer.end_span(span)
-        return self.result_wrapper(block.name, AsyncMonikaSwarm._format_tool_result(result)), False
+        return self.result_wrapper(block.name, text), False
 
     @staticmethod
     def _result(agent, history, text, stop, tool_calls, usage) -> SwarmResult:
@@ -590,6 +615,25 @@ class AsyncAnthropicSwarm:
             agent=agent, messages=history, final_response=text,
             metadata={"pending": None, "stop": stop, "tool_calls": tool_calls, "usage": dict(usage)},
         )
+
+
+def finish_ask_span(span, result: SwarmResult) -> None:
+    """Copy one ask's totals onto its PIPELINE_RUN span."""
+    meta = result.metadata
+    usage = meta.get("usage") or {}
+    # Totals go in metadata, not input_tokens/output_tokens, so Tracer.summary()
+    # does not count the same tokens twice (the llm spans already carry them).
+    span.metadata["input_tokens"] = int(usage.get("input_tokens", 0))
+    span.metadata["output_tokens"] = int(usage.get("output_tokens", 0))
+    span.metadata["stop"] = meta.get("stop", "")
+    span.metadata["tool_calls"] = int(meta.get("tool_calls", 0))
+    span.metadata["cache_read_input_tokens"] = int(usage.get("cache_read_input_tokens", 0))
+    pending = meta.get("pending")
+    span.metadata["pending_write"] = pending.tool_name if pending is not None else ""
+
+
+def _clip(text: str, limit: int = 2000) -> str:
+    return text if len(text) <= limit else text[:limit] + "...[cut]"
 
 
 def _wrap_tool_result(tool_name: str, text: str) -> str:
